@@ -28,7 +28,26 @@ export const regionPosters: Record<string, RegionPoster[]> = {
     { slug: "gimhae", name: "김해시", fileName: "gimhae.png", format: "png" },
     { slug: "goseong", name: "고성군", fileName: "goseong.png", format: "png" },
   ],
-  gyeonggi: [
+  
+  gangwon: [
+    { slug: "cheorwon", name: "철원군", fileName: "cheorwon.png", format: "png" },
+    { slug: "chuncheon", name: "춘천시", fileName: "chuncheon.png", format: "png" },
+    { slug: "donghae", name: "동해시", fileName: "donghae.png", format: "png" },
+    { slug: "goseong", name: "고성군", fileName: "goseong.png", format: "png" },
+    { slug: "hoengseong", name: "횡성군", fileName: "hoengseong.png", format: "png" },
+    { slug: "hongcheon", name: "홍천군", fileName: "hongcheon.png", format: "png" },
+    { slug: "hwacheon", name: "화천군", fileName: "hwacheon.png", format: "png" },
+    { slug: "inje", name: "인제군", fileName: "inje.png", format: "png" },
+    { slug: "jeongseon", name: "정선군", fileName: "jeongseon.png", format: "png" },
+    { slug: "pyeongchang", name: "평창군", fileName: "pyeongchang.png", format: "png" },
+    { slug: "samcheok", name: "삼척시", fileName: "samcheok.png", format: "png" },
+    { slug: "sokcho", name: "속초시", fileName: "sokcho.png", format: "png" },
+    { slug: "taebaek", name: "태백시", fileName: "taebaek.png", format: "png" },
+    { slug: "yanggu", name: "양구군", fileName: "yanggu.png", format: "png" },
+    { slug: "yangyang", name: "양양군", fileName: "yangyang.png", format: "png" },
+    { slug: "yeongwol", name: "영월군", fileName: "yeongwol.png", format: "png" },
+  ],
+gyeonggi: [
     { slug: "ansan", name: "안산시", fileName: "ansan.png", format: "png" },
     { slug: "anseong", name: "안성시", fileName: "anseong.png", format: "png" },
     { slug: "anyang", name: "안양시", fileName: "anyang.png", format: "png" },

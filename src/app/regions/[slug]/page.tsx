@@ -58,7 +58,7 @@ export default async function RegionPage({ params }: { params: Promise<{ slug: s
                       <strong>{poster.name}</strong>
                       <span>포스터 크게 보기 ↗</span>
                     </div>
-                  </a>
+                  </Link>
                 ))}
               </div>
             </>

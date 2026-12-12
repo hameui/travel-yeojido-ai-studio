@@ -165,7 +165,7 @@ export default async function GangneungGuidePage({
 
           <PhotoPending label={`${guide.title} 대표 전경`} sourceUrl={guide.sourceUrl} imageUrl={slug === "gyeongpodae" ? "https://upload.wikimedia.org/wikipedia/commons/b/ba/Gyeongpodae_Pavilion_Gangneung.JPG" : undefined} credit={slug === "gyeongpodae" ? "사진: Scroozle, Wikimedia Commons, CC BY-SA 3.0" : undefined} licenseUrl={slug === "gyeongpodae" ? "https://creativecommons.org/licenses/by-sa/3.0/" : undefined} />
           <div className={styles.narration}><p>{guide.firstPart}</p></div>
-          <PhotoPending label={`${guide.title} 현장 세부 풍경`} sourceUrl={guide.sourceUrl} imageUrl={slug === "gyeongpodae" ? "https://upload.wikimedia.org/wikipedia/commons/2/22/Gyeongpo_Lake_1.jpg" : undefined} credit={slug === "gyeongpodae" ? "사진: Christophe95, Wikimedia Commons, CC BY-SA 4.0" : undefined} licenseUrl={slug === "gyeongpodae" ? "https://creativecommons.org/licenses/by-sa/4.0/" : undefined} />
+          <PhotoPending label={`${guide.title} 현장 세부 풍경`} sourceUrl={guide.sourceUrl} imageUrl={slug === "gyeongpodae" ? "https://upload.wikimedia.org/wikipedia/commons/8/88/Gyeongpo_Lake_20220502_001.jpg" : undefined} credit={slug === "gyeongpodae" ? "사진: Mobius6, Wikimedia Commons, CC BY-SA 4.0" : undefined} licenseUrl={slug === "gyeongpodae" ? "https://creativecommons.org/licenses/by-sa/4.0/" : undefined} />
           <div className={`${styles.narration} ${styles.lastNarration}`}><p>{guide.secondPart}</p></div>
 
           <section className={styles.placeInfo} aria-label="여행지 정보">

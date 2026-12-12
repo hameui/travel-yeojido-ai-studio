@@ -110,7 +110,7 @@ function PhotoPending({ label, sourceUrl, imageUrl, credit, licenseUrl }: { labe
   if (imageUrl) {
     return (
       <figure style={{ margin: 0 }}>
-        <img src={imageUrl} alt={label} style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", border: "1px solid #d9d9cf" }} />
+        <img src={imageUrl} alt={label} loading="eager" referrerPolicy="no-referrer" decoding="async" style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", border: "1px solid #d9d9cf", background: "#e7e6de" }} />
         <figcaption style={{ padding: "9px 2px", fontSize: 10, lineHeight: 1.7, color: "#85867e" }}>
           {credit} · <a href={sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#657c69", textDecoration: "underline" }}>원본 및 이용 조건</a> · <a href={licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#657c69", textDecoration: "underline" }}>라이선스</a>
         </figcaption>

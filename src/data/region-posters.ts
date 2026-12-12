@@ -30,6 +30,7 @@ export const regionPosters: Record<string, RegionPoster[]> = {
   ],
   
   gangwon: [
+    { slug: "gangneung", name: "강릉시", fileName: "gangneung.png", format: "png" },
     { slug: "cheorwon", name: "철원군", fileName: "cheorwon.png", format: "png" },
     { slug: "chuncheon", name: "춘천시", fileName: "chuncheon.png", format: "png" },
     { slug: "donghae", name: "동해시", fileName: "donghae.png", format: "png" },
@@ -177,6 +178,8 @@ export const regionPosters: Record<string, RegionPoster[]> = {
 export function getRegionPosters(regionSlug: string): (RegionPoster & { imageUrl: string })[] {
   return (regionPosters[regionSlug] ?? []).map((poster) => ({
     ...poster,
-    imageUrl: `${storageBase}/${regionSlug}/${poster.fileName}`,
+    imageUrl: regionSlug === "gangwon" && poster.slug === "gangneung"
+      ? "https://raw.githubusercontent.com/hameui/travel-yeojido-ai-studio/feature/gangneung-poster-links/public/images/%EA%B0%95%EB%A6%89.png"
+      : `${storageBase}/${regionSlug}/${poster.fileName}`,
   }));
 }

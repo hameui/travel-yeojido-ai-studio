@@ -106,7 +106,17 @@ const order = [
   "anbandegi", "jumunjin", "jungang", "badabuchae", "arte", "solhyang"
 ] as const;
 
-function PhotoPending({ label, sourceUrl }: { label: string; sourceUrl: string }) {
+function PhotoPending({ label, sourceUrl, imageUrl, credit, licenseUrl }: { label: string; sourceUrl: string; imageUrl?: string; credit?: string; licenseUrl?: string }) {
+  if (imageUrl) {
+    return (
+      <figure style={{ margin: 0 }}>
+        <img src={imageUrl} alt={label} style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", border: "1px solid #d9d9cf" }} />
+        <figcaption style={{ padding: "9px 2px", fontSize: 10, lineHeight: 1.7, color: "#85867e" }}>
+          {credit} · <a href={sourceUrl} target="_blank" rel="noreferrer" style={{ color: "#657c69", textDecoration: "underline" }}>원본 및 이용 조건</a> · <a href={licenseUrl} target="_blank" rel="noreferrer" style={{ color: "#657c69", textDecoration: "underline" }}>라이선스</a>
+        </figcaption>
+      </figure>
+    );
+  }
   return (
     <div className={styles.photoPending} role="img" aria-label={`${label} 사진 준비 중`}>
       <span className={styles.photoMark} aria-hidden="true">✳</span>
@@ -153,9 +163,9 @@ export default async function GangneungGuidePage({
           <h1>{guide.title}</h1>
           <p className={styles.subtitle}>{guide.subtitle}</p>
 
-          <PhotoPending label={`${guide.title} 대표 전경`} sourceUrl={guide.sourceUrl} />
+          <PhotoPending label={`${guide.title} 대표 전경`} sourceUrl={guide.sourceUrl} imageUrl={slug === "gyeongpodae" ? "https://upload.wikimedia.org/wikipedia/commons/b/ba/Gyeongpodae_Pavilion_Gangneung.JPG" : undefined} credit={slug === "gyeongpodae" ? "사진: Scroozle, Wikimedia Commons, CC BY-SA 3.0" : undefined} licenseUrl={slug === "gyeongpodae" ? "https://creativecommons.org/licenses/by-sa/3.0/" : undefined} />
           <div className={styles.narration}><p>{guide.firstPart}</p></div>
-          <PhotoPending label={`${guide.title} 현장 세부 풍경`} sourceUrl={guide.sourceUrl} />
+          <PhotoPending label={`${guide.title} 현장 세부 풍경`} sourceUrl={guide.sourceUrl} imageUrl={slug === "gyeongpodae" ? "https://upload.wikimedia.org/wikipedia/commons/2/22/Gyeongpo_Lake_1.jpg" : undefined} credit={slug === "gyeongpodae" ? "사진: Christophe95, Wikimedia Commons, CC BY-SA 4.0" : undefined} licenseUrl={slug === "gyeongpodae" ? "https://creativecommons.org/licenses/by-sa/4.0/" : undefined} />
           <div className={`${styles.narration} ${styles.lastNarration}`}><p>{guide.secondPart}</p></div>
 
           <section className={styles.placeInfo} aria-label="여행지 정보">

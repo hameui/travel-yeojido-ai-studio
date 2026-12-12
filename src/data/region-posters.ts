@@ -30,7 +30,6 @@ export const regionPosters: Record<string, RegionPoster[]> = {
   ],
   
   gangwon: [
-    { slug: "gangneung", name: "강릉시", fileName: "강릉.png", format: "png" },
     { slug: "cheorwon", name: "철원군", fileName: "cheorwon.png", format: "png" },
     { slug: "chuncheon", name: "춘천시", fileName: "chuncheon.png", format: "png" },
     { slug: "donghae", name: "동해시", fileName: "donghae.png", format: "png" },

@@ -61,7 +61,8 @@ export const regionPosters: Record<string, RegionPoster[]> = {
     { slug: "yeongdong", name: "영동군", fileName: "yeongdong.png", format: "png" },
   ],
     chungnam: [
-    { slug: "boryeong", name: "보령시", fileName: "boryeong.png", format: "png" },
+        { slug: "asan", name: "아산시", fileName: "asan.png", format: "png" },
+      { slug: "boryeong", name: "보령시", fileName: "boryeong.png", format: "png" },
     { slug: "buyeo", name: "부여군", fileName: "buyeo.png", format: "png" },
     { slug: "cheonan", name: "천안시", fileName: "cheonan.png", format: "png" },
     { slug: "cheongyang", name: "청양군", fileName: "cheongyang.png", format: "png" },

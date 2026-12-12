@@ -7,6 +7,7 @@ const guide = {
   subtitle: "호수와 누각이 어우러진 강릉의 풍경",
   address: "강원특별자치도 강릉시 경포로 365",
   mapUrl: "https://www.google.com/maps/search/?api=1&query=%EA%B0%95%EB%A6%89%20%EA%B2%BD%ED%8F%AC%EB%8C%80",
+  photoLicenseUrl: "https://www.kogl.or.kr/recommend/recommendDivView.do?division=img&recommendIdx=42946",
   firstPart:
     "강릉 여행의 첫 번째 이야기는 경포대에서 시작해 보겠습니다. 이곳은 경포호 북쪽 언덕에 자리한 아름다운 누각으로, 고려시대인 1326년에 처음 세워졌습니다. 이후 지금의 자리로 옮겨져 여러 차례 보수를 거치며 오늘날의 모습을 갖추었지요.",
   secondPart:
@@ -19,6 +20,7 @@ function PhotoPending({ label }: { label: string }) {
       <span className={styles.photoMark} aria-hidden="true">✳</span>
       <strong>{label}</strong>
       <span>사용 권한을 확인한 사진을 이 자리에 넣겠습니다.</span>
+      <a href={guide.photoLicenseUrl} target="_blank" rel="noreferrer">국가유산청 사진 · 공공누리 제1유형 확인 ↗</a>
     </div>
   );
 }
@@ -66,7 +68,7 @@ export default async function GangneungGuidePage({
             </div>
             <a href={guide.mapUrl} target="_blank" rel="noreferrer">지도에서 위치 보기 ↗</a>
           </section>
-          <p className={styles.photoPolicy}>사진은 사용 권한과 출처를 확인한 자료 또는 별도로 제작한 이미지로만 등록합니다.</p>
+          <p className={styles.photoPolicy}>대표사진 후보: 국가유산청 제공 「강릉 경포대_28」(2022), 공공누리 제1유형. 실제 파일을 앱에 등록할 때는 다운로드 약관 동의 및 출처 표기를 적용합니다. 두 번째 사진은 경포호 풍경에 맞는 별도 자료의 이용 조건을 확인한 뒤 등록합니다.</p>
         </article>
 
         <footer className={styles.footer}>© 2026 TRAVEL YEOJIDO · 대한민국의 모든 여행을 위하여</footer>

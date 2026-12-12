@@ -56,8 +56,8 @@ export default async function CityPage({
           <Link className="city-back-link" href={`/regions/${regionSlug}`}>← {region.name} 전체 보기</Link>
         </header>
 
-        <section className="city-hero">
-          <div className="city-hero-copy">
+        <section className={`city-hero ${isGangneung ? "city-hero-gangneung" : ""}`}>
+          <div className={`city-hero-copy ${isGangneung ? "city-hero-copy-gangneung" : ""}`}>
             <p className="city-kicker">{region.englishName} · LOCAL JOURNEY</p>
             <p className="city-index">TRAVEL YEOJIDO <span>—</span> SELECTED DESTINATION</p>
             <h1>{city.name}</h1>
@@ -65,8 +65,8 @@ export default async function CityPage({
             <span className="city-status"><i /> 여행 안내 페이지</span>
           </div>
           {isGangneung ? (
-            <div>
-              <div className="city-poster" style={{ padding: 9 }}>
+            <div className="city-gangneung-poster-wrap">
+              <div className="city-poster city-gangneung-poster" style={{ padding: 12 }}>
                 <div style={{ position: "relative", width: "100%" }}>
                   <img src={city.imageUrl} alt="강릉 여행 포스터, 명소 12곳 선택 영역" />
                   {gangneungPlaces.map((place, index) => (
@@ -77,16 +77,16 @@ export default async function CityPage({
                       title={place.name}
                       style={{
                         position: "absolute", left: `${place.x}%`, top: `${place.y}%`,
-                        width: 28, height: 28, transform: "translate(-50%, -50%)",
+                        width: 34, height: 34, transform: "translate(-50%, -50%)",
                         borderRadius: "50%", border: "2px solid #fff", background: "#243f35",
                         color: "#fff", display: "grid", placeItems: "center",
-                        fontSize: 11, fontWeight: 700, textDecoration: "none",
+                        fontSize: 13, fontWeight: 700, textDecoration: "none",
                         boxShadow: "0 2px 8px #0005"
                       }}
                     >{index + 1}</Link>
                   ))}
                 </div>
-                <span>포스터의 번호를 누르면 해당 명소 안내로 이동합니다.</span>
+                <span>포스터의 번호를 선택하면 해당 명소의 사진과 여행 이야기를 볼 수 있습니다.</span>
               </div>
               <p style={{ textAlign: "right", margin: "10px 0 0" }}>
                 <a href={city.imageUrl} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: "#657c69" }}>포스터 크게 보기 ↗</a>
@@ -100,28 +100,7 @@ export default async function CityPage({
           )}
         </section>
 
-        {isGangneung && (
-          <section aria-labelledby="gangneung-guide-heading" style={{ padding: "8px 0 42px" }}>
-            <div className="city-section-heading">
-              <div><p className="city-kicker">12 PLACES · LOCAL STORIES</p><h2 id="gangneung-guide-heading">강릉 명소 안내</h2></div>
-              <span>01 — 12</span>
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(210px,1fr))", gap: 10 }}>
-              {gangneungPlaces.map((place, index) => (
-                <Link key={place.slug} href={`/places/gangneung/${place.slug}`} style={{
-                  display: "flex", alignItems: "center", gap: 12, padding: "14px 16px",
-                  background: "#fff", border: "1px solid #e9e5dc", color: "#3f453d",
-                  textDecoration: "none", fontSize: 13
-                }}>
-                  <span style={{ color: "#718775", fontSize: 11, minWidth: 22 }}>{String(index + 1).padStart(2, "0")}</span>
-                  <strong style={{ fontWeight: 500 }}>{place.name}</strong>
-                  <span style={{ marginLeft: "auto", color: "#8a9587" }}>↗</span>
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-
+        {!isGangneung && (
         <section className="city-category-section" aria-labelledby="city-category-heading">
           <div className="city-section-heading">
             <div><p className="city-kicker">EXPLORE THIS AREA</p><h2 id="city-category-heading">{city.name} 여행 정보</h2></div>
@@ -141,6 +120,7 @@ export default async function CityPage({
             관광지·맛집·카페·숙소의 실제 장소 정보와 지도는 다음 단계에서 지역별 자료를 연결합니다.
           </p>
         </section>
+        )}
         <footer className="city-footer">© 2026 TRAVEL YEOJIDO · 대한민국의 모든 여행을 위하여</footer>
       </div>
     </main>

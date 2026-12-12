@@ -33,7 +33,7 @@ export default function GangwonDistrictSelector() {
                   aria-label={district.id}
                   aria-pressed={active}
                   onClick={() => { setSelected(district.id); if (district.id === "강릉시") router.push("/places/gangneung"); else { const poster = regionPosters.gangwon?.find((item) => item.name === district.id); if (poster) router.push(`/places/${poster.slug}`); } }}
-                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(district.id); if (district.id === "강릉시") router.push("/places/gangneung"); } }}
+                  onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelected(district.id); if (district.id === "강릉시") router.push("/places/gangneung"); else { const poster = regionPosters.gangwon?.find((item) => item.name === district.id); if (poster) router.push(`/places/${poster.slug}`); } } }}
                   fill={active ? "#536d5d" : "#f7f8f5"}
                   stroke={active ? "#385443" : "#8c9a8e"}
                   strokeWidth={active ? 2.4 : 1.35}

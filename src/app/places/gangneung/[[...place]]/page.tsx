@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./page.module.css";
 import { notFound } from "next/navigation";
 
 const guide = {
@@ -14,8 +15,8 @@ const guide = {
 
 function PhotoPending({ label }: { label: string }) {
   return (
-    <div className="guide-photo-pending" role="img" aria-label={`${label} 사진 준비 중`}>
-      <span className="guide-photo-mark" aria-hidden="true">✳</span>
+    <div className={styles.photoPending} role="img" aria-label={`${label} 사진 준비 중`}>
+      <span className={styles.photoMark} aria-hidden="true">✳</span>
       <strong>{label}</strong>
       <span>사용 권한을 확인한 사진을 이 자리에 넣겠습니다.</span>
     </div>
@@ -31,44 +32,44 @@ export default async function GangneungGuidePage({
   if (place?.length && place[0] !== "gyeongpodae") notFound();
 
   return (
-    <main className="guide-page">
-      <div className="guide-page-inner">
-        <header className="guide-topbar">
+    <main className={styles.page}>
+      <div className={styles.inner}>
+        <header className={styles.topbar}>
           <Link className="brand" href="/">
             <span className="brand-mark" aria-hidden="true"><span /></span>
             <span className="brand-copy"><strong>여행여지도</strong><small>TRAVEL YEOJIDO</small></span>
           </Link>
-          <Link className="guide-back" href="/">← 전국 여행지도</Link>
+          <Link className={styles.back} href="/">← 전국 여행지도</Link>
         </header>
 
-        <article className="guide-article">
-          <p className="guide-kicker">GANGNEUNG · TRAVEL GUIDE 01</p>
+        <article className={styles.article}>
+          <p className={styles.kicker}>GANGNEUNG · TRAVEL GUIDE 01</p>
           <h1>{guide.title}</h1>
-          <p className="guide-subtitle">{guide.subtitle}</p>
+          <p className={styles.subtitle}>{guide.subtitle}</p>
 
           <PhotoPending label="경포대 대표 전경" />
 
-          <div className="guide-narration">
+          <div className={styles.narration}>
             <p>{guide.firstPart}</p>
           </div>
 
           <PhotoPending label="경포대 누각에서 바라본 경포호 풍경" />
 
-          <div className="guide-narration guide-narration-last">
+          <div className={`${styles.narration} ${styles.lastNarration}`}>
             <p>{guide.secondPart}</p>
           </div>
 
-          <section className="guide-place-info" aria-label="여행지 정보">
+          <section className={styles.placeInfo} aria-label="여행지 정보">
             <div>
               <span>LOCATION</span>
               <p>{guide.address}</p>
             </div>
             <a href={guide.mapUrl} target="_blank" rel="noreferrer">지도에서 위치 보기 ↗</a>
           </section>
-          <p className="guide-photo-policy">사진은 사용 권한과 출처를 확인한 자료 또는 별도로 제작한 이미지로만 등록합니다.</p>
+          <p className={styles.photoPolicy}>사진은 사용 권한과 출처를 확인한 자료 또는 별도로 제작한 이미지로만 등록합니다.</p>
         </article>
 
-        <footer className="guide-footer">© 2026 TRAVEL YEOJIDO · 대한민국의 모든 여행을 위하여</footer>
+        <footer className={styles.footer}>© 2026 TRAVEL YEOJIDO · 대한민국의 모든 여행을 위하여</footer>
       </div>
     </main>
   );

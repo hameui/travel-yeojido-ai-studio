@@ -74,7 +74,7 @@ export default function ProvinceMap() {
                         strokeWidth={active ? 3.2 : 2.2}
                         className={`province-shape${active ? " is-active" : ""}`}
                       >
-                        <title>{cafeLink.regionName} — 네이버 카페 게시글 새 탭에서 열기</title>
+                        <title>{region.name} — 시·군 선택 지도 열기</title>
                       </path>
                     </a>
                     {centroid && <text className={`map-label${active ? " is-active" : ""}`} x={centroid[0]} y={centroid[1]}>{region.shortName}</text>}

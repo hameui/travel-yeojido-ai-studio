@@ -88,3 +88,44 @@ a{color:inherit;text-decoration:none}
 .city-footer{margin-top:auto;border-top:1px solid #d9d8d0;padding:20px 0;color:#999990;font-size:8px;letter-spacing:.1em}
 @media(max-width:760px){.city-page{padding:0 18px}.city-topbar{height:72px}.city-hero{grid-template-columns:minmax(0,1fr) 180px;gap:22px;padding:48px 0 42px}.city-index{margin-top:24px}.city-description{font-size:14px}.city-poster img{max-height:280px}.city-category-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.city-category-card{min-height:170px;padding:18px}}
 @media(max-width:520px){.city-page{padding:0 16px}.city-topbar{height:68px}.city-back-link{font-size:10px}.city-hero{grid-template-columns:1fr;gap:24px;padding:38px 0 34px}.city-hero-copy{order:1}.city-poster{order:2;width:min(270px,80%);margin:0 auto}.city-hero h1{font-size:54px}.city-description{font-size:15px}.city-section-heading h2{font-size:21px}.city-category-grid{gap:10px}.city-category-card{min-height:164px;padding:16px 14px}.city-category-card h3{font-size:18px}.city-category-description{font-size:9px}.city-data-note{font-size:10px}}
+
+
+
+/* Gangneung destination page: poster-first layout */
+.city-hero-gangneung{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:24px;
+  padding:48px 0 58px;
+}
+.city-hero-copy-gangneung{
+  width:100%;
+  text-align:center;
+}
+.city-hero-copy-gangneung .city-index{margin:10px 0 12px}
+.city-hero-copy-gangneung .city-kicker{margin-bottom:10px}
+.city-hero-copy-gangneung .city-description{margin:10px 0 14px}
+.city-gangneung-poster-wrap{
+  width:min(680px,100%);
+  margin:0 auto;
+}
+.city-gangneung-poster img{
+  width:100%;
+  max-height:none;
+  height:auto;
+}
+.city-gangneung-poster-wrap .city-poster>div>img{
+  display:block;
+  width:100%;
+  height:auto;
+}
+.city-gangneung-poster-wrap .city-poster>span{
+  text-align:center;
+  font-size:12px;
+  padding:13px 5px 4px;
+}
+@media(max-width:760px){
+  .city-hero-gangneung{padding:34px 0 42px;gap:18px}
+  .city-gangneung-poster-wrap{width:min(100%,560px)}
+}

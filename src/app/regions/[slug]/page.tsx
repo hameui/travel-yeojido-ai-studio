@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getRegionBySlug } from "@/data/regions";
 import { getRegionPosters } from "@/data/region-posters";
+import GangwonDistrictSelector from "@/components/GangwonDistrictSelector";
+import RegionalDistrictSelector from "@/components/RegionalDistrictSelector";
 
 const regionOrder = ["gyeonggi", "gangwon", "chungbuk", "chungnam", "jeonbuk", "jeonnam", "gyeongbuk", "gyeongnam"];
 
@@ -32,6 +34,8 @@ export default async function RegionPage({ params }: { params: Promise<{ slug: s
           <Link className="back-home" href="/">← 전체 여행지도 보기</Link>
         </header>
 
+        {slug === "gangwon" ? <GangwonDistrictSelector /> : <RegionalDistrictSelector regionSlug={slug} />}
+
         <section className="poster-section" aria-labelledby="poster-heading">
           <div className="poster-section-heading">
             <div>
@@ -46,7 +50,7 @@ export default async function RegionPage({ params }: { params: Promise<{ slug: s
               <p className="poster-note">포스터를 누르면 큰 화면으로 볼 수 있습니다.</p>
               <div className="poster-grid">
                 {posters.map((poster) => (
-                  <a className="poster-card" href={poster.imageUrl} target="_blank" rel="noreferrer" key={poster.slug}>
+                  <Link className="poster-card" href={`/places/${poster.slug}`} key={poster.slug}>
                     <div className="poster-image-wrap">
                       <img src={poster.imageUrl} alt={`${poster.name} 여행 포스터`} loading="lazy" decoding="async" />
                     </div>

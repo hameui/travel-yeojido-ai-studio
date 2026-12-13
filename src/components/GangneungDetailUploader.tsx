@@ -113,7 +113,6 @@ export default function GangneungDetailUploader() {
               useFile(item.getAsFile() ?? undefined);
             }
           }}
-          onClick={() => fileRef.current?.click()}
           onDragOver={(event) => event.preventDefault()}
           onDrop={(event) => {
             event.preventDefault();
@@ -132,6 +131,7 @@ export default function GangneungDetailUploader() {
           )}
         </div>
         <input ref={fileRef} className="gangneung-file-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(event) => useFile(event.target.files?.[0])} />
+        <button type="button" className="gangneung-choose-file" onClick={() => fileRef.current?.click()}>내 컴퓨터에서 이미지 선택</button>
         <div className="gangneung-admin-actions">
           <button type="button" className="gangneung-secondary-button" disabled={index === 0 || busy} onClick={() => goTo(index - 1)}>이전</button>
           <button type="button" disabled={!image || busy} onClick={saveAndNext}>{busy ? "저장 중..." : index === 11 ? "12번 저장 완료" : "저장하고 다음 이미지"}</button>

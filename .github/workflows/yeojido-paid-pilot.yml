@@ -66,6 +66,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Paid pilot stopped with exit code $LASTEXITCODE." }
 
       - name: Scan pilot files before preserving the result
+        id: scan-pilot-output
         if: always()
         shell: pwsh
         run: |
@@ -74,7 +75,9 @@ jobs:
           }
 
       - name: Preserve the pilot checkpoint and outputs
-        if: always()
+        # A failed run may still have a safe checkpoint. Preserve it only after
+        # the complete output tree passes the secret scanner.
+        if: ${{ always() && steps.scan-pilot-output.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: yeojido-mindungsan-paid-state

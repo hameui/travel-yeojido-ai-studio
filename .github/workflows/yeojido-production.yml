@@ -111,13 +111,15 @@ jobs:
           $global:LASTEXITCODE = 0
 
       - name: Scan mock outputs and ZIP files for secret-like content
+        id: scan-mock-output
+        if: always()
         shell: pwsh
         run: |
           .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-pilot-mock
           .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-safety-probes
 
       - name: Preserve Mindungsan mock checkpoint and poster package
-        if: always()
+        if: ${{ always() && steps.scan-mock-output.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: yeojido-checkpoint-mindungsan-pilot-mock-${{ github.run_id }}
@@ -126,7 +128,7 @@ jobs:
           retention-days: 14
 
       - name: Preserve safety-probe checkpoints
-        if: always()
+        if: ${{ always() && steps.scan-mock-output.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: yeojido-checkpoint-mindungsan-safety-probes-${{ github.run_id }}
@@ -167,6 +169,7 @@ jobs:
           path: artifacts/mindungsan-safety-probes
 
       - name: Resume without repeating either image job
+        id: resume-output
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -188,8 +191,37 @@ jobs:
           .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-safety-probes
           Write-Output 'MINDUNGSAN_TWO_IMAGE_RESUME_PASS: two mock images, poster, phone previews, ZIP, probes, and checkpoint restored without re-generation.'
 
-      - name: Preserve the resumed mock result
+      - name: Verify secret-scan failure blocks artifact upload
+        id: fake-key-scan
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $probe = 'artifacts/fake-key-scan-probe'
+          New-Item -ItemType Directory -Force -Path $probe | Out-Null
+          $fake = [string]::Concat('sk-proj-FAKE-', ('Q' * 40))
+          Set-Content -LiteralPath (Join-Path $probe 'simulated-provider-error.log') -Value $fake -NoNewline
+          .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path $probe
+
+      - name: Simulated upload must be skipped after the scanner rejects fake-key data
+        id: fake-key-upload-probe
+        if: ${{ steps.fake-key-scan.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: forbidden-fake-key-probe-${{ github.run_id }}
+          path: artifacts/fake-key-scan-probe
+          if-no-files-found: error
+
+      - name: Assert fake-key artifact was not uploaded
         if: always()
+        shell: pwsh
+        run: |
+          if ('${{ steps.fake-key-scan.outcome }}' -ne 'failure') { throw 'The scanner did not reject the synthetic key-shaped test value.' }
+          if ('${{ steps.fake-key-upload-probe.outcome }}' -ne 'skipped') { throw 'Artifact upload was not blocked after scanner failure.' }
+          Write-Output 'SECRET_SCAN_UPLOAD_GATE_PASS: synthetic credential was rejected and the corresponding artifact upload was skipped.'
+
+      - name: Preserve the resumed mock result
+        if: ${{ always() && steps.resume-output.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: yeojido-mindungsan-final-mock-${{ github.run_id }}

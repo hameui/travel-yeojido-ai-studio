@@ -1,43 +1,24 @@
-name: Travel Yeojido content production
+name: Travel Yeojido no-cost mock
 
 on:
-  workflow_dispatch:
-    inputs:
-      mode:
-        description: 'mock (no API) or api (paid; only after separate approval)'
-        required: true
-        type: choice
-        options: [mock, api]
-        default: mock
-      output_budget_usd:
-        description: 'Local run cap in USD. API mode requires an explicit positive amount.'
-        required: false
-        type: string
-        default: '0'
-      region:
-        description: 'Region with an approved content package in this repository'
-        required: true
-        type: choice
-        options: [jeongseon]
-        default: jeongseon
-      resume_run_id:
-        description: 'Previous GitHub Actions run ID to restore its checkpoint artifact (optional)'
-        required: false
-        type: string
+  push:
+    branches:
+      - feature/yeojido-automation-pilot
+    paths:
+      - .github/workflows/yeojido-production.yml
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: yeojido-production-${{ github.ref }}
+  group: yeojido-mock-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   produce:
     runs-on: windows-latest
-    environment: yeojido-production
-    timeout-minutes: 360
+    timeout-minutes: 120
     steps:
       - name: Check out selected branch
         uses: actions/checkout@v4
@@ -47,17 +28,7 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Restore prior checkpoint artifact
-        if: inputs.resume_run_id != ''
-        uses: actions/download-artifact@v4
-        with:
-          name: yeojido-checkpoint-${{ inputs.region }}-${{ inputs.mode }}-${{ inputs.resume_run_id }}
-          run-id: ${{ inputs.resume_run_id }}
-          repository: ${{ github.repository }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: artifacts/${{ inputs.region }}-11-${{ inputs.mode }}
-
-      - name: Run security self-test
+      - name: Run no-secret security self-test
         shell: pwsh
         run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-security
 
@@ -65,34 +36,94 @@ jobs:
         shell: pwsh
         run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-writing-style
 
-      - name: Run no-cost mock pipeline
-        if: inputs.mode == 'mock'
+      - name: Run mock pipeline only
         shell: pwsh
         run: >-
           node .agents/skills/yeojido-guide/scripts/auto-production.mjs
-          --input .agents/skills/yeojido-guide/production/${{ inputs.region }}/content-package-11.json
-          --output artifacts/${{ inputs.region }}-11-mock
+          --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json
+          --output artifacts/jeongseon-11-mock
           --mode mock
 
-      - name: Run paid pipeline
-        if: inputs.mode == 'api'
-        shell: pwsh
-        env:
-          OPENAI_API_KEY: ${{ secrets.YEOJIDO_OPENAI_API_KEY }}
-          OUTPUT_BUDGET_USD: ${{ inputs.output_budget_usd }}
-        run: >-
-          node .agents/skills/yeojido-guide/scripts/auto-production.mjs
-          --input .agents/skills/yeojido-guide/production/${{ inputs.region }}/content-package-11.json
-          --output artifacts/${{ inputs.region }}-11-api
-          --mode api
-          --max-spend-usd "$env:OUTPUT_BUDGET_USD"
-          --paid-approved yes
-
-      - name: Preserve checkpoint and outputs
+      - name: Preserve mock checkpoint and results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yeojido-checkpoint-${{ inputs.region }}-${{ inputs.mode }}-${{ github.run_id }}
-          path: artifacts/${{ inputs.region }}-11-${{ inputs.mode }}
-          if-no-files-found: ignore
+          name: yeojido-checkpoint-jeongseon-mock-${{ github.run_id }}
+          path: artifacts/jeongseon-11-mock
+          if-no-files-found: warn
           retention-days: 14
+
+  resume-production:
+    needs: produce
+    if: needs.produce.result == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Restore checkpoint artifact from production job
+        uses: actions/download-artifact@v4
+        with:
+          name: yeojido-checkpoint-jeongseon-mock-${{ github.run_id }}
+          path: artifacts/jeongseon-11-mock
+
+      - name: Resume without repeating completed image jobs
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'artifacts/jeongseon-11-mock'
+          $statePath = Join-Path $root 'run-state.json'
+          if (-not (Test-Path -LiteralPath $statePath)) { throw 'Restored checkpoint has no run-state.json.' }
+          $before = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+          $beforeCompleted = @($before.jobs.PSObject.Properties | Where-Object { $_.Value.status -eq 'completed' } | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.Value.attempts):$($_.Value.digest)" })
+          if ($beforeCompleted.Count -ne 22) { throw "Expected 22 completed mock image jobs, found $($beforeCompleted.Count)." }
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --mode mock
+          if ($LASTEXITCODE -ne 0) { throw "Resume process failed with exit code $LASTEXITCODE." }
+          $after = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
+          $afterCompleted = @($after.jobs.PSObject.Properties | Where-Object { $_.Value.status -eq 'completed' } | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.Value.attempts):$($_.Value.digest)" })
+          if (($beforeCompleted -join "`n") -cne ($afterCompleted -join "`n")) { throw 'Resume changed or regenerated a completed image job.' }
+          if (@($after.composed.PSObject.Properties).Count -ne 11) { throw 'Expected 11 composed posters after resume.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $root 'jeongseon-11-mock-11-passed.zip'))) { throw 'Restored result ZIP is missing.' }
+          Write-Output 'ARTIFACT_RESTORE_RESUME_PASS: 22 completed image jobs unchanged; 11 posters and ZIP restored.'
+
+  checkpoint-transfer-probe:
+    if: always()
+    runs-on: windows-latest
+    steps:
+      - name: Create non-sensitive checkpoint transfer marker
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts/checkpoint-probe | Out-Null
+          @{ format = 'yeojido-checkpoint-probe-v1'; runId = $env:GITHUB_RUN_ID; mode = 'mock' } | ConvertTo-Json | Set-Content -LiteralPath artifacts/checkpoint-probe/checkpoint.json -Encoding utf8
+
+      - name: Upload checkpoint transfer marker
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeojido-transfer-probe-${{ github.run_id }}
+          path: artifacts/checkpoint-probe
+          retention-days: 14
+
+  checkpoint-transfer-restore:
+    needs: checkpoint-transfer-probe
+    if: always() && needs.checkpoint-transfer-probe.result == 'success'
+    runs-on: windows-latest
+    steps:
+      - name: Restore checkpoint transfer marker
+        uses: actions/download-artifact@v4
+        with:
+          name: yeojido-transfer-probe-${{ github.run_id }}
+          path: artifacts/checkpoint-probe
+
+      - name: Verify artifact survived job termination
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $marker = Get-Content -LiteralPath artifacts/checkpoint-probe/checkpoint.json -Raw | ConvertFrom-Json
+          if ($marker.format -ne 'yeojido-checkpoint-probe-v1' -or $marker.runId -ne $env:GITHUB_RUN_ID -or $marker.mode -ne 'mock') { throw 'Restored checkpoint marker did not match this workflow run.' }
+          Write-Output 'ARTIFACT_TRANSFER_PASS: uploaded in one runner job and restored in a separate runner job.'

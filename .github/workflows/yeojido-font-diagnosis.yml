@@ -1,0 +1,34 @@
+name: Travel Yeojido approved font diagnosis
+
+on:
+  push:
+    branches:
+      - feature/yeojido-automation-pilot
+    paths:
+      - .github/workflows/yeojido-font-diagnosis.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: yeojido-font-diagnosis-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diagnose:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Report each approved font family without substitution
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $installed = @([System.Drawing.FontFamily]::Families | ForEach-Object { $_.Name })
+          $required = @('HY견고딕', '휴먼옛체', 'Georgia')
+          foreach ($font in $required) {
+            $present = $installed -contains $font
+            Write-Output ("FONT_DIAGNOSTIC name={0} installed={1}" -f $font, $present.ToString().ToLowerInvariant())
+          }

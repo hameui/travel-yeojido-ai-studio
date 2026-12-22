@@ -6,6 +6,11 @@ on:
       - feature/yeojido-automation-pilot
     paths:
       - .github/workflows/yeojido-production.yml
+      - .agents/skills/yeojido-guide/assets/master-template.json
+      - .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json
+      - .agents/skills/yeojido-guide/scripts/auto-production.mjs
+      - .agents/skills/yeojido-guide/scripts/render-master-poster.ps1
+      - .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
 
 permissions:
   contents: read
@@ -27,6 +32,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      - name: Prepare approved OFL fonts in runner temp
+        shell: pwsh
+        run: .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
+
+      - name: Verify approved typography and layout
+        shell: pwsh
+        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-design
 
       - name: Run no-secret security self-test
         shell: pwsh
@@ -66,6 +79,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+
+      - name: Prepare approved OFL fonts in runner temp
+        shell: pwsh
+        run: .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
 
       - name: Restore checkpoint artifact from production job
         uses: actions/download-artifact@v4

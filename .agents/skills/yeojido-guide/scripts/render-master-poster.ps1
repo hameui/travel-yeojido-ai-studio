@@ -55,6 +55,24 @@ function Draw-Corners($Graphics, $Pen, [int]$Width, [int]$Height) {
 
 $data = Get-Content -LiteralPath $DataFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $config = Get-Content -LiteralPath $TemplateConfig -Raw -Encoding UTF8 | ConvertFrom-Json
+$fontDir = $env:YEOJIDO_FONT_DIR
+if (-not $fontDir -or -not (Test-Path -LiteralPath $fontDir -PathType Container)) { throw '승인된 임시 글꼴 폴더 YEOJIDO_FONT_DIR가 준비되지 않았습니다.' }
+$privateFonts = [System.Drawing.Text.PrivateFontCollection]::new()
+$privateFontFamilies = @{}
+foreach ($fontName in @([string]$config.fontFiles.title, [string]$config.fontFiles.body)) {
+    $fontPath = Join-Path $fontDir $fontName
+    if (-not (Test-Path -LiteralPath $fontPath -PathType Leaf)) { $privateFonts.Dispose(); throw "필수 글꼴 파일이 없습니다: $fontName" }
+    $privateFonts.AddFontFile($fontPath)
+}
+foreach ($family in $privateFonts.Families) { $privateFontFamilies[$family.Name] = $family }
+if (-not $privateFontFamilies.ContainsKey([string]$config.fonts.title) -or -not $privateFontFamilies.ContainsKey([string]$config.fonts.body)) {
+    $privateFonts.Dispose(); throw '임시 글꼴의 내부 가족명이 승인된 설정과 일치하지 않습니다. 다른 글꼴로 대체하지 않습니다.'
+}
+function New-PosterFont([string]$Name, [single]$Size, [System.Drawing.FontStyle]$Style) {
+    if ($script:privateFontFamilies.ContainsKey($Name)) { return [System.Drawing.Font]::new($script:privateFontFamilies[$Name], $Size, $Style) }
+    if ($Name -eq 'Georgia' -and @([System.Drawing.FontFamily]::Families | ForEach-Object Name) -contains 'Georgia') { return [System.Drawing.Font]::new($Name, $Size, $Style) }
+    throw "승인된 글꼴을 찾지 못했습니다: $Name"
+}
 foreach ($key in @('number','koreanName','englishName','paragraphs')) { if (-not $data.$key) { throw "입력 데이터에 $key 값이 없습니다." } }
 if (@($data.paragraphs).Count -ne 2 -or -not $data.paragraphs[0] -or -not $data.paragraphs[1]) { throw '안내 글은 두 개의 비어 있지 않은 문단이어야 합니다.' }
 $characterCount = ([string]$data.paragraphs[0] + [string]$data.paragraphs[1]).Length
@@ -72,11 +90,11 @@ try {
         if ([Math]::Abs(($photo.Width/[double]$photo.Height) - ($slotWidth/[double]$slotHeight)) -gt 0.001) { throw '사진과 슬롯의 비율이 달라 잘림/왜곡 없는 삽입을 보장할 수 없습니다.' }
     }
     $width = [int]$config.canvas.width; $bodyWidth = [single]($width - 96)
-    $bodyStyle = if ([int]$config.fontWeights.body -eq 400) { [System.Drawing.FontStyle]::Regular } else { [System.Drawing.FontStyle]::Bold }
-    $bodyFont = [System.Drawing.Font]::new($config.fonts.body, [single]$BodyFontSize, $bodyStyle); $resources.Add($bodyFont)
+    $bodyStyle = if ([int]$config.fontWeights.body -eq 400) { [System.Drawing.FontStyle]::Regular } elseif ([int]$config.fontWeights.body -eq 700) { [System.Drawing.FontStyle]::Bold } else { throw '본문 굵기 설정이 지원되지 않습니다.' }
+    $bodyFont = New-PosterFont $config.fonts.body ([single]$BodyFontSize) $bodyStyle; $resources.Add($bodyFont)
     # Measure with the previous Bold metrics to keep existing line breaks and vertical spacing.
     $measureStyle = [System.Enum]::Parse([System.Drawing.FontStyle], [string]$config.bodyLayoutMeasureStyle)
-    $bodyMeasureFont = [System.Drawing.Font]::new($config.fonts.body, [single]$BodyFontSize, $measureStyle); $resources.Add($bodyMeasureFont)
+    $bodyMeasureFont = New-PosterFont $config.fonts.body ([single]$BodyFontSize) $measureStyle; $resources.Add($bodyMeasureFont)
     $measureBitmap = [System.Drawing.Bitmap]::new(2,2); $measureGraphics = [System.Drawing.Graphics]::FromImage($measureBitmap)
     $paragraphLines = [System.Collections.Generic.List[object]]::new()
     foreach ($paragraph in @($data.paragraphs)) { $paragraphLines.Add((Wrap-Paragraph $measureGraphics ([string]$paragraph) $bodyMeasureFont $bodyWidth)) }
@@ -105,17 +123,17 @@ try {
     $borderPen = [System.Drawing.Pen]::new($frame,2); $accentPen = [System.Drawing.Pen]::new($accent,3); $rulePen = [System.Drawing.Pen]::new($divider,4); $bodyPen = [System.Drawing.Pen]::new($divider,12)
     $resources.AddRange(@($borderPen,$accentPen,$rulePen,$bodyPen))
     $graphics.DrawRectangle($borderPen,12,12,$width-24,$height-24); Draw-Corners $graphics $accentPen $width $height
-    $headerFont = [System.Drawing.Font]::new($config.fonts.english,[single]$config.fontSizes.header,[System.Drawing.FontStyle]::Bold)
-    $titleFont = [System.Drawing.Font]::new($config.fonts.title,[single]$config.fontSizes.title,[System.Drawing.FontStyle]::Bold)
-    $englishFont = [System.Drawing.Font]::new($config.fonts.english,[single]$config.fontSizes.english,[System.Drawing.FontStyle]::Bold)
+    $headerFont = New-PosterFont $config.fonts.english ([single]$config.fontSizes.header) ([System.Drawing.FontStyle]::Bold)
+    $titleFont = New-PosterFont $config.fonts.title ([single]$config.fontSizes.title) ([System.Drawing.FontStyle]::Bold)
+    $englishFont = New-PosterFont $config.fonts.english ([single]$config.fontSizes.english) ([System.Drawing.FontStyle]::Bold)
     $resources.AddRange(@($headerFont,$titleFont,$englishFont))
     $inkBrush = [System.Drawing.SolidBrush]::new($ink); $greenBrush = [System.Drawing.SolidBrush]::new($green); $resources.AddRange(@($inkBrush,$greenBrush))
     $header = ('TRAVEL GUIDE {0:D2} / 12' -f [int]$data.number); $size = $graphics.MeasureString($header,$headerFont)
     $graphics.DrawString($header,$headerFont,$inkBrush,[single](($width-$size.Width)/2),28)
     $size = $graphics.MeasureString([string]$data.koreanName,$titleFont)
-    $graphics.DrawString([string]$data.koreanName,$titleFont,$greenBrush,[single](($width-$size.Width)/2),58)
+    $graphics.DrawString([string]$data.koreanName,$titleFont,$greenBrush,[single](($width-$size.Width)/2),[single]$config.fontPositions.titleY)
     $size = $graphics.MeasureString([string]$data.englishName,$englishFont)
-    $graphics.DrawString([string]$data.englishName,$englishFont,$inkBrush,[single](($width-$size.Width)/2),120)
+    $graphics.DrawString([string]$data.englishName,$englishFont,$inkBrush,[single](($width-$size.Width)/2),[single]$config.fontPositions.englishY)
     $graphics.DrawLine($rulePen,55,164,$width-55,164)
 
     $slotX = [single](($width-$slotWidth)/2)
@@ -153,5 +171,6 @@ try {
     if ($measureGraphics) { $measureGraphics.Dispose() }; if ($measureBitmap) { $measureBitmap.Dispose() }
     if ($graphics) { $graphics.Dispose() }; if ($canvas) { $canvas.Dispose() }
     foreach ($resource in $resources) { if ($resource) { $resource.Dispose() } }
+    if ($privateFonts) { $privateFonts.Dispose() }
     $photo1.Dispose(); $photo2.Dispose()
 }

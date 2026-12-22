@@ -11,12 +11,19 @@
     "divider": "#8DAD61"
   },
   "fonts": {
-    "title": "휴먼옛체",
+    "title": "Gowun Batang",
     "english": "Georgia",
-    "body": "HY견고딕"
+    "body": "Pretendard"
+  },
+  "fontFiles": {
+    "title": "GowunBatang-Bold.ttf",
+    "body": "Pretendard-Regular.otf",
+    "license": "SIL Open Font License 1.1",
+    "runtimeDownload": true
   },
   "fontSizes": { "title": 54, "english": 24, "header": 18, "body": 44 },
-  "fontWeights": { "body": 400 },
+  "fontWeights": { "title": 700, "english": 700, "body": 400 },
+  "fontPositions": { "titleY": 42, "englishY": 124 },
   "bodyLayoutMeasureStyle": "Bold",
   "bodyFontSizeStatus": "final_approved",
   "bodyFontSizeCandidates": [44],

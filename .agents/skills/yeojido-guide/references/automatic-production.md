@@ -10,6 +10,10 @@
 - 구조 검수는 PNG 서명·1536×1024 크기, 원고 280~320자 및 2문단, 문장별 존댓말 종결, 반말·평서형 종결 금지, 동일 종결어미 3회 연속 금지, 1024px 포스터, 모바일 출력과 ZIP 입력을 확인한다. 작성 규칙을 빠르게 확인하려면 `node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-writing-style`을 사용한다. AI 시각 판정은 장소 실재나 지리적 일치를 확정하는 증명은 아니다.
 - ZIP에는 통과한 명소만 넣는다. 전부 통과하면 사진 22장, 포스터 11장, 모바일 미리보기 22장(총 55개 PNG)이다.
 
+## 승인 글꼴 공급
+
+최종 조합은 고운바탕 Bold 54px, Georgia Bold 24px, Pretendard Regular 44px이다. Actions는 `prepare-approved-fonts.ps1`로 고운바탕과 Pretendard를 공식 OFL 배포처에서 받고 SHA-256을 확인한다. 글꼴과 OFL 원문은 runner의 임시 경로에만 보관하며 artifact와 Git에 넣지 않는다. `render-master-poster.ps1`은 `YEOJIDO_FONT_DIR`에서 두 파일을 private collection으로 불러온다. 누락·체크섬 불일치·글꼴 가족명 불일치는 대체 폰트 없이 실패 처리한다. Georgia는 Windows 실행기에 있는 시스템 글꼴을 사용한다.
+
 ## 로컬 모의 실행
 
 프로젝트 폴더에서 다음 명령을 실행한다.

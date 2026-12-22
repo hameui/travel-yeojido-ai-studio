@@ -324,13 +324,19 @@ function selfTestVisualQa() {
 async function validateTemplate() {
   const file = path.join(scriptDir, '..', 'assets', 'master-template.json');
   const t = JSON.parse(await readFile(file, 'utf8'));
+  const contentPackage = JSON.parse(await readFile(path.join(scriptDir, '..', 'production', 'jeongseon', 'content-package-11.json'), 'utf8'));
   const order = ['number','koreanName','englishName','photo1','bodyTwoParagraphs','photo2'];
   const expectedColors = { paper: '#FFF9EC', ink: '#33241E', titleGreen: '#245A32', frame: '#B69A69', cornerAccent: '#C94C2E', divider: '#8DAD61' };
-  if (t.canvas.width !== 1024 || t.canvas.defaultHeight !== 2304 || t.fonts.title !== '휴먼옛체' || t.fonts.english !== 'Georgia' || t.fonts.body !== 'HY견고딕' || t.fontSizes.header !== 18 || t.fontSizes.title !== 54 || t.fontSizes.english !== 24 || t.fontSizes.body !== 44 || t.fontWeights.body !== 400 || t.photoSlot.width !== 960 || t.photoSlot.height !== 640 || t.canvas.phonePreviewWidths?.join(',') !== '360,390' || JSON.stringify(t.colors) !== JSON.stringify(expectedColors) || JSON.stringify(t.posterOrder) !== JSON.stringify(order)) {
+  if (t.canvas.width !== 1024 || t.canvas.defaultHeight !== 2304 || t.fonts.title !== 'Gowun Batang' || t.fonts.english !== 'Georgia' || t.fonts.body !== 'Pretendard' || t.fontFiles?.title !== 'GowunBatang-Bold.ttf' || t.fontFiles?.body !== 'Pretendard-Regular.otf' || t.fontSizes.header !== 18 || t.fontSizes.title !== 54 || t.fontSizes.english !== 24 || t.fontSizes.body !== 44 || t.fontWeights.title !== 700 || t.fontWeights.english !== 700 || t.fontWeights.body !== 400 || t.fontPositions?.titleY !== 42 || t.fontPositions?.englishY !== 124 || t.photoSlot.width !== 960 || t.photoSlot.height !== 640 || t.canvas.phonePreviewWidths?.join(',') !== '360,390' || JSON.stringify(t.colors) !== JSON.stringify(expectedColors) || JSON.stringify(t.posterOrder) !== JSON.stringify(order)) {
     throw new Error('Master template differs from the approved Jeongseon Arirang Museum typography or layout.');
   }
-  const fontCheck = run('pwsh', ['-NoProfile', '-NonInteractive', '-Command', "Add-Type -AssemblyName System.Drawing; $names=@([System.Drawing.FontFamily]::Families|ForEach-Object {$_.Name}); $required=@('HY견고딕','휴먼옛체','Georgia'); [string]::Join('|',@($required|ForEach-Object {$_ -in $names}))"]);
-  if (fontCheck.trim() !== 'True|True|True') throw new Error('One or more approved poster font families are not installed on this runner.');
+  const s = contentPackage.commonStandard ?? {};
+  if (s.titleFont !== t.fonts.title || s.titleFontSizePx !== t.fontSizes.title || s.titleWeight !== t.fontWeights.title || s.englishFont !== t.fonts.english || s.englishFontSizePx !== t.fontSizes.english || s.englishWeight !== t.fontWeights.english || s.bodyFont !== t.fonts.body || s.bodyFontSizePx !== t.fontSizes.body || s.bodyWeight !== t.fontWeights.body) {
+    throw new Error('Jeongseon input package typography does not match the approved master template.');
+  }
+  const fontCommand = "$ErrorActionPreference='Stop'; if(-not $env:YEOJIDO_FONT_DIR){throw 'Approved font directory is missing.'}; $c=[System.Drawing.Text.PrivateFontCollection]::new(); try {$c.AddFontFile((Join-Path $env:YEOJIDO_FONT_DIR 'GowunBatang-Bold.ttf')); $c.AddFontFile((Join-Path $env:YEOJIDO_FONT_DIR 'Pretendard-Regular.otf')); $families=@($c.Families|ForEach-Object {$_.Name}); $system=@([System.Drawing.FontFamily]::Families|ForEach-Object {$_.Name}); $a=($families -contains 'Gowun Batang').ToString(); $b=($families -contains 'Pretendard').ToString(); $c2=($system -contains 'Georgia').ToString(); [string]::Concat($a,'|',$b,'|',$c2)} finally {$c.Dispose()}";
+  const fontCheck = run('pwsh', ['-NoProfile', '-NonInteractive', '-Command', fontCommand]);
+  if (fontCheck.trim() !== 'True|True|True') throw new Error('Approved font files were not loaded, or Georgia is missing.');
 }
 async function generateMockImage(root, place, role, attempt, scenario, otherPath, destination) {
   const mockRenderer = path.join(scriptDir, 'create-mock-image.ps1');

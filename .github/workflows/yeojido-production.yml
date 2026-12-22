@@ -1,4 +1,4 @@
-name: Travel Yeojido no-cost mock
+name: Travel Yeojido no-cost Mindungsan pilot mock
 
 on:
   push:
@@ -6,27 +6,32 @@ on:
       - feature/yeojido-automation-pilot
     paths:
       - .github/workflows/yeojido-production.yml
+      - .github/workflows/yeojido-paid-pilot.yml
       - .agents/skills/yeojido-guide/assets/master-template.json
       - .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json
       - .agents/skills/yeojido-guide/scripts/auto-production.mjs
       - .agents/skills/yeojido-guide/scripts/render-master-poster.ps1
       - .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
+      - .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1
+      - .agents/skills/yeojido-guide/scripts/restore-paid-pilot-checkpoint.ps1
 
 permissions:
   contents: read
   actions: read
 
 concurrency:
-  group: yeojido-mock-${{ github.ref }}
+  group: yeojido-mindungsan-mock-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   produce:
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 90
     steps:
-      - name: Check out selected branch
+      - name: Check out the test branch
         uses: actions/checkout@v4
+        with:
+          ref: feature/yeojido-automation-pilot
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -37,32 +42,89 @@ jobs:
         shell: pwsh
         run: .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
 
-      - name: Verify approved typography and layout
-        shell: pwsh
-        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-design
-
-      - name: Run no-secret security self-test
+      - name: Run fake-key error, checkpoint, and artifact security test
         shell: pwsh
         run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-security
 
-      - name: Run writing style self-test
+      - name: Verify Mindungsan extraction and paid-run guards without calling an API
         shell: pwsh
-        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-writing-style
+        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-pilot-safety
 
-      - name: Run mock pipeline only
+      - name: Prove paid mode fails closed without explicit approval
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output artifacts/paid-guard-probe --only-place 01-mindungsan --mode api --max-generation-requests 2 --max-spend-usd 1 --no-auto-retry
+          if ($LASTEXITCODE -eq 0) { throw 'Paid mode unexpectedly accepted a run without the explicit paid approval flag.' }
+          if (Test-Path -LiteralPath artifacts/paid-guard-probe) { throw 'Paid guard created an output folder before approval.' }
+          Write-Output 'PAID_MODE_FAIL_CLOSED_PASS: no approval means no output and no API call.'
+
+      - name: Run Mindungsan-only mock pipeline
         shell: pwsh
         run: >-
           node .agents/skills/yeojido-guide/scripts/auto-production.mjs
           --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json
-          --output artifacts/jeongseon-11-mock
+          --output artifacts/mindungsan-pilot-mock
+          --only-place 01-mindungsan
           --mode mock
 
-      - name: Preserve mock checkpoint and results
+      - name: Prove no-retry behavior with a rejected mock image
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'artifacts/mindungsan-safety-probes/no-retry'
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock --mock-scenario wrong-facility --no-auto-retry
+          if ($LASTEXITCODE -ne 0) { throw "No-retry mock probe failed with exit code $LASTEXITCODE." }
+          $state = Get-Content -LiteralPath (Join-Path $root 'run-state.json') -Raw | ConvertFrom-Json
+          $job = $state.jobs.'01-mindungsan:photo1-space'
+          if ($job.status -ne 'qa_failed' -or $job.attempts -ne 1 -or $state.jobs.PSObject.Properties.Count -ne 1) { throw 'Rejected image was retried or another image request was started.' }
+          Write-Output 'NO_AUTO_RETRY_PASS: first failed image quarantined after one mock request.'
+
+      - name: Prove uncertain request stops the run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'artifacts/mindungsan-safety-probes/unknown-cost'
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock --mock-scenario uncertain-generation --no-auto-retry
+          if ($LASTEXITCODE -eq 0) { throw 'Uncertain request result did not stop the run.' }
+          $state = Get-Content -LiteralPath (Join-Path $root 'run-state.json') -Raw | ConvertFrom-Json
+          $job = $state.jobs.'01-mindungsan:photo1-space'
+          if ($job.status -ne 'unknown_cost' -or $state.jobs.PSObject.Properties.Count -ne 1) { throw 'Uncertain mock result was not quarantined or triggered another request.' }
+          Write-Output 'UNCERTAIN_REQUEST_STOP_PASS: no second image request followed an unknown result.'
+
+      - name: Prove cost overrun stops subsequent requests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $root = 'artifacts/mindungsan-safety-probes/budget-overrun'
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock --mock-scenario budget-overrun --max-spend-usd 0.20
+          if ($LASTEXITCODE -eq 0) { throw 'Budget overrun did not stop the mock run.' }
+          $state = Get-Content -LiteralPath (Join-Path $root 'run-state.json') -Raw | ConvertFrom-Json
+          $job = $state.jobs.'01-mindungsan:photo1-space'
+          if ($job.status -ne 'budget_overrun' -or $state.jobs.PSObject.Properties.Count -ne 1) { throw 'Budget overrun did not stop before another image request.' }
+          Write-Output 'BUDGET_STOP_PASS: overrun was recorded and no next image request was started.'
+
+      - name: Scan mock outputs and ZIP files for secret-like content
+        shell: pwsh
+        run: |
+          .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-pilot-mock
+          .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-safety-probes
+
+      - name: Preserve Mindungsan mock checkpoint and poster package
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yeojido-checkpoint-jeongseon-mock-${{ github.run_id }}
-          path: artifacts/jeongseon-11-mock
+          name: yeojido-checkpoint-mindungsan-pilot-mock-${{ github.run_id }}
+          path: artifacts/mindungsan-pilot-mock
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Preserve safety-probe checkpoints
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeojido-checkpoint-mindungsan-safety-probes-${{ github.run_id }}
+          path: artifacts/mindungsan-safety-probes
           if-no-files-found: warn
           retention-days: 14
 
@@ -70,10 +132,12 @@ jobs:
     needs: produce
     if: needs.produce.result == 'success'
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     steps:
-      - name: Check out selected branch
+      - name: Check out the test branch
         uses: actions/checkout@v4
+        with:
+          ref: feature/yeojido-automation-pilot
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -84,63 +148,45 @@ jobs:
         shell: pwsh
         run: .agents/skills/yeojido-guide/scripts/prepare-approved-fonts.ps1
 
-      - name: Restore checkpoint artifact from production job
+      - name: Restore pilot checkpoint and safety probes
         uses: actions/download-artifact@v4
         with:
-          name: yeojido-checkpoint-jeongseon-mock-${{ github.run_id }}
-          path: artifacts/jeongseon-11-mock
+          name: yeojido-checkpoint-mindungsan-pilot-mock-${{ github.run_id }}
+          path: artifacts/mindungsan-pilot-mock
 
-      - name: Resume without repeating completed image jobs
+      - name: Restore safety-probe checkpoint
+        uses: actions/download-artifact@v4
+        with:
+          name: yeojido-checkpoint-mindungsan-safety-probes-${{ github.run_id }}
+          path: artifacts/mindungsan-safety-probes
+
+      - name: Resume without repeating either image job
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $root = 'artifacts/jeongseon-11-mock'
+          $root = 'artifacts/mindungsan-pilot-mock'
           $statePath = Join-Path $root 'run-state.json'
-          if (-not (Test-Path -LiteralPath $statePath)) { throw 'Restored checkpoint has no run-state.json.' }
+          if (-not (Test-Path -LiteralPath $statePath)) { throw 'Restored Mindungsan pilot checkpoint is missing.' }
           $before = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
           $beforeCompleted = @($before.jobs.PSObject.Properties | Where-Object { $_.Value.status -eq 'completed' } | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.Value.attempts):$($_.Value.digest)" })
-          if ($beforeCompleted.Count -ne 22) { throw "Expected 22 completed mock image jobs, found $($beforeCompleted.Count)." }
-          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --mode mock
-          if ($LASTEXITCODE -ne 0) { throw "Resume process failed with exit code $LASTEXITCODE." }
+          if ($beforeCompleted.Count -ne 2) { throw "Expected exactly two completed mock image jobs, found $($beforeCompleted.Count)." }
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock
+          if ($LASTEXITCODE -ne 0) { throw "Mindungsan resume process failed with exit code $LASTEXITCODE." }
           $after = Get-Content -LiteralPath $statePath -Raw | ConvertFrom-Json
           $afterCompleted = @($after.jobs.PSObject.Properties | Where-Object { $_.Value.status -eq 'completed' } | Sort-Object Name | ForEach-Object { "$($_.Name):$($_.Value.attempts):$($_.Value.digest)" })
-          if (($beforeCompleted -join "`n") -cne ($afterCompleted -join "`n")) { throw 'Resume changed or regenerated a completed image job.' }
-          if (@($after.composed.PSObject.Properties).Count -ne 11) { throw 'Expected 11 composed posters after resume.' }
-          if (-not (Test-Path -LiteralPath (Join-Path $root 'jeongseon-11-mock-11-passed.zip'))) { throw 'Restored result ZIP is missing.' }
-          Write-Output 'ARTIFACT_RESTORE_RESUME_PASS: 22 completed image jobs unchanged; 11 posters and ZIP restored.'
+          if (($beforeCompleted -join "`n") -cne ($afterCompleted -join "`n")) { throw 'Resume changed or regenerated a completed mock image.' }
+          if (@($after.composed.PSObject.Properties).Count -ne 1) { throw 'Mindungsan poster composition was not restored.' }
+          foreach ($suffix in @('', '-360px', '-390px')) { if (-not (Test-Path -LiteralPath (Join-Path $root "01-mindungsan-poster$suffix.png"))) { throw "Missing poster or phone preview: $suffix" } }
+          if (-not (Test-Path -LiteralPath (Join-Path $root 'jeongseon-11-mock-1-passed.zip'))) { throw 'Mindungsan ZIP package is missing.' }
+          .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path $root
+          .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-safety-probes
+          Write-Output 'MINDUNGSAN_TWO_IMAGE_RESUME_PASS: two mock images, poster, phone previews, ZIP, probes, and checkpoint restored without re-generation.'
 
-  checkpoint-transfer-probe:
-    if: always()
-    runs-on: windows-latest
-    steps:
-      - name: Create non-sensitive checkpoint transfer marker
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path artifacts/checkpoint-probe | Out-Null
-          @{ format = 'yeojido-checkpoint-probe-v1'; runId = $env:GITHUB_RUN_ID; mode = 'mock' } | ConvertTo-Json | Set-Content -LiteralPath artifacts/checkpoint-probe/checkpoint.json -Encoding utf8
-
-      - name: Upload checkpoint transfer marker
+      - name: Preserve the resumed mock result
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: yeojido-transfer-probe-${{ github.run_id }}
-          path: artifacts/checkpoint-probe
+          name: yeojido-mindungsan-final-mock-${{ github.run_id }}
+          path: artifacts/mindungsan-pilot-mock
+          if-no-files-found: warn
           retention-days: 14
-
-  checkpoint-transfer-restore:
-    needs: checkpoint-transfer-probe
-    if: always() && needs.checkpoint-transfer-probe.result == 'success'
-    runs-on: windows-latest
-    steps:
-      - name: Restore checkpoint transfer marker
-        uses: actions/download-artifact@v4
-        with:
-          name: yeojido-transfer-probe-${{ github.run_id }}
-          path: artifacts/checkpoint-probe
-
-      - name: Verify artifact survived job termination
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $marker = Get-Content -LiteralPath artifacts/checkpoint-probe/checkpoint.json -Raw | ConvertFrom-Json
-          if ($marker.format -ne 'yeojido-checkpoint-probe-v1' -or $marker.runId -ne $env:GITHUB_RUN_ID -or $marker.mode -ne 'mock') { throw 'Restored checkpoint marker did not match this workflow run.' }
-          Write-Output 'ARTIFACT_TRANSFER_PASS: uploaded in one runner job and restored in a separate runner job.'

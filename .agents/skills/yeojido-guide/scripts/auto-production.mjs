@@ -25,7 +25,9 @@ function args() {
     if (key === '--self-test-security') { out.selfTestSecurity = true; continue; }
     if (key === '--self-test-writing-style') { out.selfTestWritingStyle = true; continue; }
     if (key === '--self-test-visual-qa') { out['self-test-visual-qa'] = true; continue; }
+    if (key === '--self-test-pilot-safety') { out.selfTestPilotSafety = true; continue; }
     if (key === '--self-test-design') { out.selfTestDesign = true; continue; }
+    if (key === '--no-auto-retry') { out.noAutoRetry = true; continue; }
     if (key === '--help') { out.help = true; continue; }
     if (i + 1 >= process.argv.length || process.argv[i + 1].startsWith('--')) throw new Error(`Missing value for ${key}.`);
     out[key.slice(2)] = process.argv[++i];
@@ -99,6 +101,22 @@ function validatePackage(pkg) {
     validateWritingStyle(place.paragraphs, place.koreanName);
     if (!place.imagePrompts?.photo1SpaceDiscovery || !place.imagePrompts?.photo2ExperienceDiscovery) throw new Error(`Both image prompts are required for ${place.koreanName}.`);
   }
+}
+function selectPilotAttraction(pkg, requestedSlug) {
+  if (!requestedSlug) return pkg;
+  if (requestedSlug !== '01-mindungsan') throw new Error('The paid pilot is locked to Jeongseon attraction 01-mindungsan.');
+  const matches = pkg.attractions.filter(place => place.slug === requestedSlug && place.posterNumber === 1 && place.koreanName === '민둥산');
+  if (matches.length !== 1) throw new Error('The source package must contain exactly one matching Jeongseon #01 Mindungsan record.');
+  return { ...pkg, attractions: matches };
+}
+function requirePaidPilotGuards(a) {
+  if (a.mode !== 'api') return;
+  if (a['paid-approved'] !== 'yes') throw new Error('Paid mode requires an explicit paid approval flag.');
+  if (a['only-place'] !== '01-mindungsan') throw new Error('Paid pilot accepts only --only-place 01-mindungsan.');
+  if (a['max-generation-requests'] !== '2') throw new Error('Paid pilot requires --max-generation-requests 2.');
+  if (!a.noAutoRetry) throw new Error('Paid pilot requires --no-auto-retry; failed images must be quarantined.');
+  const maxSpend = Number(a['max-spend-usd']);
+  if (!Number.isFinite(maxSpend) || maxSpend <= 0 || maxSpend > 1) throw new Error('Paid pilot requires a positive cap no higher than $1 USD.');
 }
 const POLITE_ENDINGS = ['거예요','주세요','보세요','세요','십시오','습니다','니다','까요','네요','군요','죠','어요','아요','예요','요'];
 function validateWritingStyle(paragraphs, placeName = 'attraction') {
@@ -274,7 +292,7 @@ async function zipOutputs(root, places, mode, state) {
   return zipPath;
 }
 async function selfTest() {
-  const fakeKey = `FAKE-${randomBytes(20).toString('hex')}`;
+  const fakeKey = `sk-proj-FAKE-${randomBytes(20).toString('hex')}`;
   const script = "if(!process.env.OPENAI_API_KEY || process.env.OPENAI_API_KEY !== process.env.TEST_EXPECTED) process.exit(7); process.stderr.write('FAKE_PROVIDER_ERROR '+process.env.OPENAI_API_KEY); process.stdout.write('KEY_CHILD_TEST_OK');";
   const childEnv = { ...process.env, OPENAI_API_KEY: fakeKey, TEST_EXPECTED: fakeKey };
   const result = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', windowsHide: true, env: childEnv });
@@ -291,13 +309,57 @@ async function selfTest() {
   try {
     const logPath = path.join(testDir, 'sanitized-error.log');
     await writeFile(logPath, safeError(new Error(result.stderr), fakeKey), { flag: 'wx' });
-    const savedText = await readFile(logPath, 'utf8');
-    if (savedText.includes(fakeKey)) throw new Error('Fake secret appeared in saved log file.');
+    const checkpointPath = path.join(testDir, 'run-state.json');
+    await writeFile(checkpointPath, JSON.stringify({ jobs: { '01-mindungsan:photo1-space': { status: 'unknown_cost', error: safeError(new Error(result.stderr), fakeKey) } } }), { flag: 'wx' });
+    const artifactPath = path.join(testDir, 'security-test-artifact.zip');
+    const ps = `$ErrorActionPreference='Stop'; Compress-Archive -LiteralPath '${logPath.replaceAll("'", "''")}','${checkpointPath.replaceAll("'", "''")}' -DestinationPath '${artifactPath.replaceAll("'", "''")}' -Force`;
+    const zipped = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', ps], { encoding: 'utf8', windowsHide: true });
+    if (zipped.status !== 0) throw new Error('Could not create the fake artifact for the security self-test.');
+    const extracted = path.join(testDir, 'artifact-restored');
+    await mkdir(extracted);
+    const unpack = spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${artifactPath.replaceAll("'", "''")}' -DestinationPath '${extracted.replaceAll("'", "''")}' -Force`], { encoding: 'utf8', windowsHide: true });
+    if (unpack.status !== 0) throw new Error('Could not restore the fake artifact for the security self-test.');
+    for (const file of [logPath, checkpointPath, ...await readdir(extracted).then(names => names.map(name => path.join(extracted, name)))]) {
+      if ((await readFile(file, 'utf8')).includes(fakeKey)) throw new Error('Fake secret appeared in a log, checkpoint, or restored artifact.');
+    }
   } finally {
     await (await import('node:fs/promises')).rm(testDir, { recursive: true, force: true });
   }
   console.log('SECURITY_SELF_TEST_PASS: fake key stayed out of command arguments and sanitized output.');
   console.log('SECURITY_SELF_TEST_PASS: simulated provider error and saved log contained no fake key.');
+  console.log('SECURITY_SELF_TEST_PASS: fake key was absent from checkpoint and a ZIP artifact after restore.');
+}
+async function selfTestPilotSafety() {
+  const source = JSON.parse(await readFile(path.join(scriptDir, '..', 'production', 'jeongseon', 'content-package-11.json'), 'utf8'));
+  validatePackage(source);
+  const one = selectPilotAttraction(source, '01-mindungsan');
+  if (one.attractions.length !== 1 || one.attractions[0].slug !== '01-mindungsan' || one.attractions[0].imagePrompts.photo1SpaceDiscovery.length < 40 || one.attractions[0].imagePrompts.photo2ExperienceDiscovery.length < 40) throw new Error('Mindungsan source extraction did not yield exactly one complete two-prompt record.');
+  const guarded = { mode: 'api', 'paid-approved': 'yes', 'only-place': '01-mindungsan', 'max-generation-requests': '2', 'max-spend-usd': '1', noAutoRetry: true };
+  requirePaidPilotGuards(guarded);
+  for (const invalid of [
+    { ...guarded, 'only-place': '02-byeongbangchi-skywalk' },
+    { ...guarded, 'max-generation-requests': '3' },
+    { ...guarded, noAutoRetry: false },
+    { ...guarded, 'paid-approved': 'no' },
+    { ...guarded, 'max-spend-usd': '1.01' },
+  ]) {
+    let rejected = false;
+    try { requirePaidPilotGuards(invalid); } catch { rejected = true; }
+    if (!rejected) throw new Error('Paid pilot accepted an unsafe scope, retry, approval, or budget setting.');
+  }
+  const lockDir = await (await import('node:fs/promises')).mkdtemp(path.join(tmpdir(), 'yeojido-pilot-lock-check-'));
+  let lock;
+  try {
+    const lockPath = path.join(lockDir, '.run.lock');
+    lock = await acquireRunLock(lockPath);
+    let secondRunRejected = false;
+    try { await acquireRunLock(lockPath); } catch { secondRunRejected = true; }
+    if (!secondRunRejected) throw new Error('Concurrent pilot process was not rejected by the output-folder lock.');
+  } finally {
+    await lock?.close();
+    await (await import('node:fs/promises')).rm(lockDir, { recursive: true, force: true });
+  }
+  console.log('PILOT_GUARDS_SELF_TEST_PASS: one-place extraction, two-request cap, no-retry flag, explicit approval, <=$1 cap, and concurrent-run lock were verified.');
 }
 function selfTestVisualQa() {
   const role = 'wide_space_discovery';
@@ -344,7 +406,7 @@ async function generateMockImage(root, place, role, attempt, scenario, otherPath
   if (injectBad) await writeFile(destination, Buffer.from('not-an-image'), { flag: 'wx' });
   else if (scenario === 'duplicate' && place.posterNumber === 1 && role === 'photo2-detail' && attempt === 1 && otherPath) await copyFile(otherPath, destination);
   else run('pwsh', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', mockRenderer, '-OutputPath', destination, '-AttractionId', slug(place.slug), '-Role', role]);
-  return scenario === 'budget-overrun' ? 0.03 : 0;
+  return scenario === 'budget-overrun' ? 0.25 : 0;
 }
 function relative(root, file) { return path.relative(root, file).replaceAll('\\', '/'); }
 
@@ -352,18 +414,20 @@ async function main() {
   const a = args();
   if (a.help) { console.log('node auto-production.mjs --input FILE --output DIR --mode mock|api [--max-spend-usd N] [--paid-approved yes] [--mock-scenario NAME] [--self-test-security] [--self-test-writing-style] [--self-test-visual-qa] [--self-test-design]'); return; }
   if (a.selfTestSecurity) { await selfTest(); return; }
+  if (a.selfTestPilotSafety) { await selfTestPilotSafety(); return; }
   if (a.selfTestWritingStyle) { await selfTestWritingStyle(); return; }
   if (a['self-test-visual-qa']) { selfTestVisualQa(); return; }
   if (a.selfTestDesign) { await validateTemplate(); console.log('DESIGN_SELF_TEST_PASS: approved exact font families, sizes, weight, colors, image slots, order, and mobile widths verified.'); return; }
   if (!a.input || !a.output || !['mock', 'api'].includes(a.mode)) throw new Error('Required: --input FILE --output DIR --mode mock|api.');
-  if (a.mode === 'api' && a['paid-approved'] !== 'yes') throw new Error('Paid mode is locked. A future run needs --paid-approved yes after separate approval.');
+  requirePaidPilotGuards(a);
   if (a.mode === 'api' && !process.env.OPENAI_API_KEY) throw new Error('Paid mode needs OPENAI_API_KEY injected by a secret manager; do not put it on the command line.');
   const maxSpend = Number(a['max-spend-usd'] ?? (a.mode === 'mock' ? 100 : 0));
   if (a.mode === 'api' && (!Number.isFinite(maxSpend) || maxSpend <= 0)) throw new Error('Paid mode requires a positive --max-spend-usd cap.');
   if (a.mode === 'mock' && (!Number.isFinite(maxSpend) || maxSpend <= 0)) throw new Error('Mock budget must be positive.');
   const inputPath = path.resolve(a.input), root = path.resolve(a.output);
-  const pkg = JSON.parse(await readFile(inputPath, 'utf8'));
-  validatePackage(pkg);
+  const sourcePackage = JSON.parse(await readFile(inputPath, 'utf8'));
+  validatePackage(sourcePackage);
+  const pkg = selectPilotAttraction(sourcePackage, a['only-place']);
   await validateTemplate();
   await mkdir(root, { recursive: true });
   const lockPath = path.join(root, '.run.lock');
@@ -374,6 +438,10 @@ async function main() {
     const state = await readState(statePath, pkg);
     if (state.mode && state.mode !== a.mode) throw new Error('Cannot mix mock and API jobs in one output folder.');
     state.mode = a.mode;
+    const maxGenerationRequests = a.mode === 'api' ? Number(a['max-generation-requests']) : Number.POSITIVE_INFINITY;
+    let generationRequests = a.mode === 'api'
+      ? Object.values(state.jobs).reduce((total, job) => total + Number(job.attempts ?? 0), 0)
+      : 0;
     await atomicJson(statePath, state);
     state.attractions ??= {};
     const scenario = a['mock-scenario'] ?? 'normal';
@@ -410,7 +478,13 @@ async function main() {
         if (existing?.status === 'unknown_cost' || existing?.status === 'started') throw new Error(`${jobKey} has an unfinished request with uncertain billing; reconcile before any retry.`);
         let attempt = Number(existing?.attempts ?? 0);
         let passed = false;
-        while (attempt < MAX_ATTEMPTS && !passed) {
+        const allowedAttempts = a.noAutoRetry ? 1 : MAX_ATTEMPTS;
+        while (attempt < allowedAttempts && !passed) {
+          if (a.mode === 'api' && generationRequests >= maxGenerationRequests) {
+            state.jobs[jobKey] = { status: 'request_limit_blocked', promptHash, attempts: attempt, lastKnownCostUsd: state.spentUsd };
+            await atomicJson(statePath, state);
+            throw new Error('Paid pilot stopped before exceeding its two-image request limit.');
+          }
           attempt++;
           const file = path.join(root, `${id}_${role}_attempt-${attempt}.png`);
           const otherRole = role === 'photo1-space' ? 'photo2-detail' : 'photo1-space';
@@ -426,6 +500,7 @@ async function main() {
           let generationCost = 0;
           try {
             if (a.mode === 'mock' && scenario === 'uncertain-generation' && placeIndex === 0 && role === 'photo1-space' && attempt === 1) throw new Error('Mock transport timeout after request submission; provider completion is unknown.');
+            if (a.mode === 'api') generationRequests++;
             generationCost = a.mode === 'mock'
               ? await generateMockImage(root, place, role, attempt, scenario, otherFile, file)
               : await generateApi(prompt, file, maxSpend, state.spentUsd);

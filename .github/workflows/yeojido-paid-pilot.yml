@@ -1,0 +1,83 @@
+name: Travel Yeojido paid Mindungsan pilot (approval locked)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_paid_run:
+        description: 'Confirm one paid pilot: exactly two images, no automatic retries, budget cap $1'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: yeojido-paid-mindungsan-pilot-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mindungsan-paid-pilot:
+    if: >-
+      github.ref == 'refs/heads/feature/yeojido-automation-pilot' &&
+      inputs.confirm_paid_run == true &&
+      vars.YEOJIDO_PAID_PILOT_ENABLED == 'YES'
+    environment:
+      name: yeojido-paid-pilot
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      YEOJIDO_PAID_PILOT_ENABLED: ${{ vars.YEOJIDO_PAID_PILOT_ENABLED }}
+    steps:
+      - name: Check out the explicitly approved pilot branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/yeojido-automation-pilot
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Restore an earlier checkpoint or fail closed on an ambiguous prior run
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: .agents/skills/yeojido-guide/scripts/restore-paid-pilot-checkpoint.ps1 -OutputPath artifacts/mindungsan-paid-pilot
+
+      - name: Run only Mindungsan images with no automatic retry
+        shell: pwsh
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not $env:OPENAI_API_KEY) { throw 'Protected environment secret is missing; no request was made.' }
+          if ($env:YEOJIDO_PAID_PILOT_ENABLED -cne 'YES') { throw 'Paid pilot environment gate is disabled; no request was made.' }
+          & node .agents/skills/yeojido-guide/scripts/auto-production.mjs `
+            --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json `
+            --output artifacts/mindungsan-paid-pilot `
+            --only-place 01-mindungsan `
+            --mode api `
+            --paid-approved yes `
+            --max-generation-requests 2 `
+            --max-spend-usd 1 `
+            --no-auto-retry
+          if ($LASTEXITCODE -ne 0) { throw "Paid pilot stopped with exit code $LASTEXITCODE." }
+
+      - name: Scan pilot files before preserving the result
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path -LiteralPath artifacts/mindungsan-paid-pilot) {
+            .agents/skills/yeojido-guide/scripts/scan-artifact-secrets.ps1 -Path artifacts/mindungsan-paid-pilot
+          }
+
+      - name: Preserve the pilot checkpoint and outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeojido-mindungsan-paid-state
+          path: artifacts/mindungsan-paid-pilot
+          if-no-files-found: warn
+          retention-days: 90

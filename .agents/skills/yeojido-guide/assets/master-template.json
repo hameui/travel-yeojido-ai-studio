@@ -1,0 +1,29 @@
+{
+  "templateVersion": "2.0-landscape-photo",
+  "description": "여행여지도 독립 포스터 합성 템플릿 설정. approved-layout.png는 읽기 전용 디자인 참고 자료입니다.",
+  "canvas": { "width": 1024, "defaultHeight": 2304, "phonePreviewWidths": [360, 390] },
+  "colors": {
+    "paper": "#FFF9EC",
+    "ink": "#33241E",
+    "titleGreen": "#245A32",
+    "frame": "#B69A69",
+    "cornerAccent": "#C94C2E",
+    "divider": "#8DAD61"
+  },
+  "fonts": {
+    "title": "휴먼옛체",
+    "english": "Georgia",
+    "body": "HY견고딕"
+  },
+  "fontSizes": { "title": 54, "english": 24, "header": 18, "body": 44 },
+  "fontWeights": { "body": 400 },
+  "bodyLayoutMeasureStyle": "Bold",
+  "bodyFontSizeStatus": "final_approved",
+  "bodyFontSizeCandidates": [44],
+  "bodyLineHeight": 1.34,
+  "minimumTextCharacters": 280,
+  "maximumTextCharacters": 320,
+  "photoRatio": "3:2",
+  "photoSlot": { "width": 960, "height": 640 },
+  "posterOrder": ["number", "koreanName", "englishName", "photo1", "bodyTwoParagraphs", "photo2"]
+}

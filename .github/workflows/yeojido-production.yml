@@ -1,0 +1,98 @@
+name: Travel Yeojido content production
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'mock (no API) or api (paid; only after separate approval)'
+        required: true
+        type: choice
+        options: [mock, api]
+        default: mock
+      output_budget_usd:
+        description: 'Local run cap in USD. API mode requires an explicit positive amount.'
+        required: false
+        type: string
+        default: '0'
+      region:
+        description: 'Region with an approved content package in this repository'
+        required: true
+        type: choice
+        options: [jeongseon]
+        default: jeongseon
+      resume_run_id:
+        description: 'Previous GitHub Actions run ID to restore its checkpoint artifact (optional)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: yeojido-production-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  produce:
+    runs-on: windows-latest
+    environment: yeojido-production
+    timeout-minutes: 360
+    steps:
+      - name: Check out selected branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Restore prior checkpoint artifact
+        if: inputs.resume_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: yeojido-checkpoint-${{ inputs.region }}-${{ inputs.mode }}-${{ inputs.resume_run_id }}
+          run-id: ${{ inputs.resume_run_id }}
+          repository: ${{ github.repository }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: artifacts/${{ inputs.region }}-11-${{ inputs.mode }}
+
+      - name: Run security self-test
+        shell: pwsh
+        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-security
+
+      - name: Run writing style self-test
+        shell: pwsh
+        run: node .agents/skills/yeojido-guide/scripts/auto-production.mjs --self-test-writing-style
+
+      - name: Run no-cost mock pipeline
+        if: inputs.mode == 'mock'
+        shell: pwsh
+        run: >-
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs
+          --input .agents/skills/yeojido-guide/production/${{ inputs.region }}/content-package-11.json
+          --output artifacts/${{ inputs.region }}-11-mock
+          --mode mock
+
+      - name: Run paid pipeline
+        if: inputs.mode == 'api'
+        shell: pwsh
+        env:
+          OPENAI_API_KEY: ${{ secrets.YEOJIDO_OPENAI_API_KEY }}
+          OUTPUT_BUDGET_USD: ${{ inputs.output_budget_usd }}
+        run: >-
+          node .agents/skills/yeojido-guide/scripts/auto-production.mjs
+          --input .agents/skills/yeojido-guide/production/${{ inputs.region }}/content-package-11.json
+          --output artifacts/${{ inputs.region }}-11-api
+          --mode api
+          --max-spend-usd "$env:OUTPUT_BUDGET_USD"
+          --paid-approved yes
+
+      - name: Preserve checkpoint and outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: yeojido-checkpoint-${{ inputs.region }}-${{ inputs.mode }}-${{ github.run_id }}
+          path: artifacts/${{ inputs.region }}-11-${{ inputs.mode }}
+          if-no-files-found: ignore
+          retention-days: 14

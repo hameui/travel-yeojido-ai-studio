@@ -54,10 +54,12 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
           node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output artifacts/paid-guard-probe --only-place 01-mindungsan --mode api --max-generation-requests 2 --max-spend-usd 1 --no-auto-retry
           if ($LASTEXITCODE -eq 0) { throw 'Paid mode unexpectedly accepted a run without the explicit paid approval flag.' }
           if (Test-Path -LiteralPath artifacts/paid-guard-probe) { throw 'Paid guard created an output folder before approval.' }
           Write-Output 'PAID_MODE_FAIL_CLOSED_PASS: no approval means no output and no API call.'
+          $global:LASTEXITCODE = 0
 
       - name: Run Mindungsan-only mock pipeline
         shell: pwsh
@@ -72,6 +74,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
           $root = 'artifacts/mindungsan-safety-probes/no-retry'
           node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock --mock-scenario wrong-facility --no-auto-retry
           if ($LASTEXITCODE -ne 0) { throw "No-retry mock probe failed with exit code $LASTEXITCODE." }
@@ -91,11 +94,13 @@ jobs:
           $job = $state.jobs.'01-mindungsan:photo1-space'
           if ($job.status -ne 'unknown_cost' -or $state.jobs.PSObject.Properties.Count -ne 1) { throw 'Uncertain mock result was not quarantined or triggered another request.' }
           Write-Output 'UNCERTAIN_REQUEST_STOP_PASS: no second image request followed an unknown result.'
+          $global:LASTEXITCODE = 0
 
       - name: Prove cost overrun stops subsequent requests
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
           $root = 'artifacts/mindungsan-safety-probes/budget-overrun'
           node .agents/skills/yeojido-guide/scripts/auto-production.mjs --input .agents/skills/yeojido-guide/production/jeongseon/content-package-11.json --output $root --only-place 01-mindungsan --mode mock --mock-scenario budget-overrun --max-spend-usd 0.20
           if ($LASTEXITCODE -eq 0) { throw 'Budget overrun did not stop the mock run.' }
@@ -103,6 +108,7 @@ jobs:
           $job = $state.jobs.'01-mindungsan:photo1-space'
           if ($job.status -ne 'budget_overrun' -or $state.jobs.PSObject.Properties.Count -ne 1) { throw 'Budget overrun did not stop before another image request.' }
           Write-Output 'BUDGET_STOP_PASS: overrun was recorded and no next image request was started.'
+          $global:LASTEXITCODE = 0
 
       - name: Scan mock outputs and ZIP files for secret-like content
         shell: pwsh
